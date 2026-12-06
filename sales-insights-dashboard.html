@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sales Insights Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap">
+<style>
+:root{--bg:#F2F5F7;--surface:#FFFFFF;--ink:#14293D;--muted:#5A6E80;--line:#D5DEE5;--accent:#0E7C86;--accent2:#C9741A;--soft:#D9EEF0;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1B26;--surface:#162533;--ink:#E6EEF4;--muted:#93A7B8;--line:#27394A;--accent:#4FC3CC;--accent2:#F0B15A;--soft:#1B3A44;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F1B26;--surface:#162533;--ink:#E6EEF4;--muted:#93A7B8;--line:#27394A;--accent:#4FC3CC;--accent2:#F0B15A;--soft:#1B3A44;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Source Sans 3",system-ui,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:32px 20px 56px}
+h1,h2{font-family:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;margin:0;line-height:1.15}
+h1{font-size:clamp(28px,5vw,44px);font-weight:700;letter-spacing:-.02em}
+h2{font-size:18px;font-weight:600}
+.lede{color:var(--muted);max-width:60ch;margin:10px 0 24px}
+.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:20px}
+.filters label{display:flex;flex-direction:column;font-size:14px;color:var(--muted);gap:4px}
+select,input,button{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:40px}
+input{min-width:200px}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));background:var(--surface);border:1px solid var(--line);border-radius:8px;margin-bottom:24px}
+.kpi{padding:16px 18px;border-right:1px solid var(--line)}
+.kpi:last-child{border-right:0}
+.kpi span{display:block;color:var(--muted);font-size:14px}
+.kpi strong{font:700 26px/1.2 "Bricolage Grotesque",system-ui,sans-serif}
+.grid{display:grid;grid-template-columns:3fr 2fr;gap:24px;margin-bottom:24px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px}
+.panel p{margin:4px 0 12px;color:var(--muted);font-size:14px;min-height:21px}
+svg{display:block;width:100%;height:auto;touch-action:pan-y}
+.bar{display:grid;grid-template-columns:90px 1fr 80px;gap:10px;align-items:center;margin:12px 0;font-size:15px}
+.track{background:var(--soft);height:14px;border-radius:3px;overflow:hidden}
+.fill{height:100%;background:var(--accent);transition:width .3s}
+.bar b{text-align:right;font-weight:600}
+.bar.wide{grid-template-columns:130px 1fr 90px}
+.fill.alt{background:var(--accent2)}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:620px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.n,th.n{text-align:right}
+th button{border:0;background:none;padding:0;min-height:0;font-weight:600;cursor:pointer}
+th[aria-sort="ascending"] button::after{content:" ▲";font-size:11px}
+th[aria-sort="descending"] button::after{content:" ▼";font-size:11px}
+.share{display:inline-block;height:8px;background:var(--accent);border-radius:2px;vertical-align:middle;margin-right:8px}
+.up{color:var(--accent)}.down{color:var(--accent2)}
+.empty{padding:24px;color:var(--muted)}
+@media (max-width:760px){.grid{grid-template-columns:1fr}.kpi{border-right:0;border-bottom:1px solid var(--line)}.kpi:last-child{border-bottom:0}}
+@media (prefers-reduced-motion:reduce){.fill{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Snack and grocery sales, 2025</h1>
+  <p class="lede">Sample data generated in your browser. Filter by region or category, search for a product, and select a column heading to sort the table.</p>
+
+  <div class="filters">
+    <label>Region<select id="region"></select></label>
+    <label>Category<select id="cat"></select></label>
+    <label>Search product<input id="q" type="search" placeholder="e.g. yogurt"></label>
+    <button id="reset" type="button">Reset filters</button>
+  </div>
+
+  <section class="kpis" id="kpis" aria-label="Key figures"></section>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>Revenue by month</h2>
+      <p id="rd" aria-live="polite">Move across the chart to read a month.</p>
+      <div id="line"></div>
+    </section>
+    <section class="panel">
+      <h2>Revenue by category</h2>
+      <p>Share of the current selection.</p>
+      <div id="cats"></div>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-bottom:24px">
+    <h2>Top 5 products by revenue</h2>
+    <p>Based on the current filters. Bars are scaled to the best seller.</p>
+    <div id="top5"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Products</h2>
+    <p id="count"></p>
+    <div class="wrap"><table id="tbl"></table></div>
+  </section>
+</main>
+
+<script>
+const REGIONS=['North','South','East','West'];
+const PRODUCTS=[['Sparkling Water','Beverages',1.2],['Cold Brew','Beverages',3.4],['Orange Juice','Beverages',2.6],['Potato Chips','Snacks',1.9],['Granola Bar','Snacks',1.5],['Trail Mix','Snacks',4.1],['Greek Yogurt','Dairy',1.7],['Cheddar Block','Dairy',4.8],['Oat Milk','Dairy',2.9],['Sourdough','Bakery',4.2],['Croissant','Bakery',2.3],['Bagels','Bakery',3.1]];
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const CATS=[...new Set(PRODUCTS.map(p=>p[1]))];
+
+// Seeded random numbers so the sample data is the same on every visit
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rand=rng(42);
+const ROWS=[];
+PRODUCTS.forEach(([name,cat,price],pi)=>{
+  const base=300+rand()*500, trend=(rand()-.35)*.05;
+  REGIONS.forEach((region,ri)=>{
+    for(let m=0;m<12;m++){
+      const season=1+.12*Math.sin((m-3)/12*Math.PI*2+pi);
+      const units=Math.round(base*(.75+ri*.1)*season*(1+trend*m)*(.9+rand()*.2));
+      ROWS.push({name,cat,region,m,units,rev:units*price});
+    }
+  });
+});
+
+const $=n=>'$'+Math.round(n).toLocaleString('en-US');
+const K=n=>n>=1000?'$'+Math.round(n/1000)+'k':'$'+Math.round(n);
+const el=id=>document.getElementById(id);
+const S={region:'All',cat:'All',q:'',key:'rev',dir:-1};
+let cur=null;
+
+function opts(id,list){el(id).innerHTML=['All',...list].map(v=>`<option>${v}</option>`).join('')}
+opts('region',REGIONS);opts('cat',CATS);
+
+function filtered(){
+  const q=S.q.trim().toLowerCase();
+  return ROWS.filter(r=>(S.region==='All'||r.region===S.region)&&(S.cat==='All'||r.cat===S.cat)&&(!q||r.name.toLowerCase().includes(q)));
+}
+
+function render(){
+  const F=filtered();
+  const rev=F.reduce((a,r)=>a+r.rev,0), units=F.reduce((a,r)=>a+r.units,0);
+
+  // Group rows by product for the table and the top-product KPI
+  const g={};
+  F.forEach(r=>{const o=g[r.name]||(g[r.name]={name:r.name,cat:r.cat,units:0,rev:0,h1:0,h2:0});o.units+=r.units;o.rev+=r.rev;(r.m<6?o.h1+=r.rev:o.h2+=r.rev)});
+  const list=Object.values(g).map(o=>({...o,price:o.rev/o.units,share:rev?o.rev/rev:0,chg:o.h1?(o.h2-o.h1)/o.h1:0}));
+  const top=[...list].sort((a,b)=>b.rev-a.rev)[0];
+
+  el('kpis').innerHTML=[['Revenue',$(rev)],['Units sold',units.toLocaleString('en-US')],['Average price',units?'$'+(rev/units).toFixed(2):'–'],['Top product',top?top.name:'–']]
+    .map(([l,v])=>`<div class="kpi"><span>${l}</span><strong>${v}</strong></div>`).join('');
+
+  drawLine(F);
+  drawCats(F,rev);
+  drawTop5(list);
+  drawTable(list);
+}
+
+function drawLine(F){
+  const m=Array(12).fill(0);F.forEach(r=>m[r.m]+=r.rev);
+  const W=600,H=220,pl=46,pr=12,pt=14,pb=26,max=Math.max(...m,1)*1.1,step=(W-pl-pr)/11;
+  const x=i=>pl+i*step,y=v=>H-pb-v/max*(H-pt-pb);
+  const pts=m.map((v,i)=>[x(i),y(v)]);
+  const path=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Monthly revenue line chart">`;
+  for(let t=0;t<=3;t++){const v=max*t/3;s+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${K(v)}</text>`}
+  MONTHS.forEach((n,i)=>{s+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--muted)">${n}</text>`});
+  s+=`<path d="${path} L${x(11)} ${y(0)} L${x(0)} ${y(0)} Z" fill="var(--soft)" opacity=".7"/><path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>`;
+  s+=`<line id="mk" y1="${pt}" y2="${y(0)}" stroke="var(--accent2)" stroke-width="1.5" opacity="0"/><circle id="dot" r="5" fill="var(--accent2)" opacity="0"/></svg>`;
+  el('line').innerHTML=s;
+  cur={m,pts,W,pl,step};
+  const best=m.indexOf(Math.max(...m));
+  el('rd').textContent=F.length?`Best month: ${MONTHS[best]} at ${$(m[best])}.`:'No data matches these filters.';
+}
+
+el('line').addEventListener('pointermove',e=>{
+  if(!cur)return;
+  const svg=el('line').querySelector('svg'),b=svg.getBoundingClientRect();
+  const px=(e.clientX-b.left)/b.width*cur.W;
+  const i=Math.max(0,Math.min(11,Math.round((px-cur.pl)/cur.step)));
+  const [cx,cy]=cur.pts[i];
+  const mk=svg.querySelector('#mk'),dot=svg.querySelector('#dot');
+  mk.setAttribute('x1',cx);mk.setAttribute('x2',cx);mk.setAttribute('opacity',1);
+  dot.setAttribute('cx',cx);dot.setAttribute('cy',cy);dot.setAttribute('opacity',1);
+  el('rd').textContent=`${MONTHS[i]}: ${$(cur.m[i])}`;
+});
+
+function drawCats(F,total){
+  const t={};F.forEach(r=>t[r.cat]=(t[r.cat]||0)+r.rev);
+  const rows=Object.entries(t).sort((a,b)=>b[1]-a[1]);
+  el('cats').innerHTML=rows.length?rows.map(([c,v])=>`<div class="bar"><span>${c}</span><div class="track"><div class="fill" style="width:${(v/total*100).toFixed(1)}%"></div></div><b>${(v/total*100).toFixed(0)}%</b></div>`).join(''):'<div class="empty">Nothing to show.</div>';
+}
+
+function drawTop5(list){
+  const top=[...list].sort((a,b)=>b.rev-a.rev).slice(0,5);
+  const max=top.length?top[0].rev:1;
+  el('top5').innerHTML=top.length?top.map(p=>`<div class="bar wide"><span>${p.name}</span><div class="track"><div class="fill alt" style="width:${(p.rev/max*100).toFixed(1)}%"></div></div><b>${$(p.rev)}</b></div>`).join(''):'<div class="empty">Nothing to show.</div>';
+}
+
+const COLS=[['name','Product'],['cat','Category'],['units','Units',1],['price','Avg price',1],['rev','Revenue',1],['share','Share',1],['chg','H2 vs H1',1]];
+function drawTable(list){
+  list.sort((a,b)=>{const x=a[S.key],y=b[S.key];return (typeof x==='string'?x.localeCompare(y):x-y)*S.dir});
+  el('count').textContent=`${list.length} of ${PRODUCTS.length} products shown.`;
+  const head=COLS.map(([k,l,n])=>`<th class="${n?'n':''}" aria-sort="${S.key===k?(S.dir>0?'ascending':'descending'):'none'}"><button data-k="${k}">${l}</button></th>`).join('');
+  const body=list.map(p=>`<tr><td>${p.name}</td><td>${p.cat}</td><td class="n">${p.units.toLocaleString('en-US')}</td><td class="n">$${p.price.toFixed(2)}</td><td class="n">${$(p.rev)}</td><td class="n"><span class="share" style="width:${Math.max(2,p.share*180)}px"></span>${(p.share*100).toFixed(1)}%</td><td class="n ${p.chg>=0?'up':'down'}">${p.chg>=0?'+':''}${(p.chg*100).toFixed(1)}%</td></tr>`).join('');
+  el('tbl').innerHTML=`<thead><tr>${head}</tr></thead><tbody>${body}</tbody>`;
+  if(!list.length)el('tbl').innerHTML+=`<caption class="empty">No products match. Clear the search or reset the filters.</caption>`;
+}
+
+el('tbl').addEventListener('click',e=>{
+  const k=e.target.dataset&&e.target.dataset.k;if(!k)return;
+  S.dir=S.key===k?-S.dir:(k==='name'||k==='cat'?1:-1);S.key=k;render();
+  const b=el('tbl').querySelector(`[data-k="${k}"]`);if(b)b.focus();
+});
+el('region').onchange=e=>{S.region=e.target.value;render()};
+el('cat').onchange=e=>{S.cat=e.target.value;render()};
+el('q').oninput=e=>{S.q=e.target.value;render()};
+el('reset').onclick=()=>{S.region='All';S.cat='All';S.q='';el('region').value='All';el('cat').value='All';el('q').value='';render()};
+render();
+</script>
+</body>
+</html>
